@@ -9,6 +9,7 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="Nefarius.ViGEm.Client" Version="1.21.256" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../TouchCentre.Core/TouchCentre.Core.csproj" />

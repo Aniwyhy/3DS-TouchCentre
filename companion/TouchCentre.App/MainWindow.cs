@@ -48,7 +48,9 @@ internal sealed class MainWindow : Window
         }
         else
         {
-            _controller = new InputController(injector, _config);
+            var gamepad = OperatingSystem.IsWindows() ? new ViGEmGamepad() : null;
+            _controller = new InputController(injector, _config, gamepad: gamepad);
+            _controller.GamepadModeChanged += on => Dispatcher.UIThread.Post(() => ShowMode(on));
             _server = new TouchServer(_controller, _pairing, _config);
             _server.ClientChanged += name => Dispatcher.UIThread.Post(() => ShowClient(name));
             _server.Error += message => Dispatcher.UIThread.Post(() => ShowProblem(message));
@@ -118,8 +120,23 @@ internal sealed class MainWindow : Window
                         "Until then macOS ignores the input.");
     }
 
-    private void ShowClient(string? name) =>
-        _status.Text = name is null ? "Waiting for a 3DS..." : $"Connected to {name}";
+    private string? _client;
+    private bool _gamepadMode;
+
+    private void ShowClient(string? name)
+    {
+        _client = name;
+        ShowStatus();
+    }
+
+    private void ShowMode(bool gamepad)
+    {
+        _gamepadMode = gamepad;
+        ShowStatus();
+    }
+
+    private void ShowStatus() =>
+        _status.Text = _client is null ? "Waiting for a 3DS..." : $"Connected to {_client}{(_gamepadMode ? " (controller mode)" : "")}";
 
     private void ShowProblem(string message)
     {
@@ -171,6 +188,7 @@ internal sealed class MainWindow : Window
             {
                 new TabItem { Header = "Touch buttons", Content = BuildDeckTab() },
                 new TabItem { Header = "Console buttons", Content = BuildButtonsTab() },
+                new TabItem { Header = "Controller", Content = BuildControllerTab() },
                 new TabItem { Header = "Pointer and pairing", Content = BuildSettingsTab() },
             },
         };
@@ -323,6 +341,71 @@ internal sealed class MainWindow : Window
         list.SelectedIndex = 0;
 
         return TwoColumns(list, new StackPanel { Spacing = 8, Children = { heading, note, editor } });
+    }
+
+    private Control BuildControllerTab()
+    {
+        var panel = new StackPanel { Spacing = 10, Margin = new Thickness(8, 12) };
+        panel.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Text = !OperatingSystem.IsWindows() ? "Controller mode is only available on Windows."
+                : ViGEmGamepad.IsDriverAvailable()
+                    ? "Ready. On the console tap Deck, then Controller. Games see an Xbox 360 controller."
+                    : $"Controller mode needs the ViGEmBus driver. Install it from {ViGEmGamepad.DriverUrl} and restart this app.",
+        });
+
+        var boxes = new Dictionary<PhysicalButton, ComboBox>();
+        var rows = new UniformGrid { Columns = 2, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var button in Enum.GetValues<PhysicalButton>())
+        {
+            var box = new ComboBox { ItemsSource = Enum.GetValues<PadControl>(), SelectedItem = _config.Gamepad[button], Width = 130 };
+            box.SelectionChanged += (_, _) =>
+            {
+                if (box.SelectedItem is not PadControl control || control == _config.Gamepad[button]) return;
+                _config.Gamepad[button] = control;
+                Edited();
+            };
+            boxes[button] = box;
+            rows.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 0, 32, 6),
+                Children = { new TextBlock { Text = button.ToString(), Width = 70, VerticalAlignment = VerticalAlignment.Center }, box },
+            });
+        }
+
+        var letters = new CheckBox { Content = "Match button letters instead of positions" };
+        var triggers = new CheckBox { Content = "L and R are the triggers (handy on 3DS and 2DS, which have no ZL/ZR)" };
+        letters.IsChecked = _config.Gamepad[PhysicalButton.A] == PadControl.A;
+        triggers.IsChecked = _config.Gamepad[PhysicalButton.L] == PadControl.LT;
+
+        void ApplyPreset()
+        {
+            var preset = GamepadMapping.Create(letters.IsChecked == true, triggers.IsChecked == true);
+            foreach (var (button, control) in preset)
+            {
+                _config.Gamepad[button] = control;
+                boxes[button].SelectedItem = control;
+            }
+
+            Edited();
+        }
+
+        letters.IsCheckedChanged += (_, _) => ApplyPreset();
+        triggers.IsCheckedChanged += (_, _) => ApplyPreset();
+
+        panel.Children.Add(letters);
+        panel.Children.Add(triggers);
+        panel.Children.Add(rows);
+        panel.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Opacity = 0.65,
+            Text = "Circle Pad is the left stick. The right stick is the touchscreen, or the C-Stick on New models. " +
+                   "The touchscreen also has LT, RT, LB, RB, L3, R3 and Guide.",
+        });
+        return new ScrollViewer { Content = panel };
     }
 
     private Control BuildSettingsTab()

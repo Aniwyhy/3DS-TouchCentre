@@ -47,6 +47,7 @@ public sealed class AppConfig
     public int Port { get; set; } = DefaultPort;
     public PointerSettings Pointer { get; set; } = new();
     public Dictionary<PhysicalButton, ActionBinding> Buttons { get; set; } = new();
+    public Dictionary<PhysicalButton, PadControl> Gamepad { get; set; } = new();
     public List<DeckSlot> Deck { get; set; } = [];
 
     public AppConfig Clone() => new()
@@ -55,6 +56,7 @@ public sealed class AppConfig
         Pointer = Pointer.Clone(),
         Buttons = Buttons.ToDictionary(p => p.Key, p => p.Value.Clone()),
         Deck = Deck.Select(s => s.Clone()).ToList(),
+        Gamepad = new Dictionary<PhysicalButton, PadControl>(Gamepad),
     };
 
     /// <summary>Repairs anything missing from a hand-edited or older file.</summary>
@@ -64,6 +66,9 @@ public sealed class AppConfig
         Pointer ??= new PointerSettings();
         Buttons ??= new Dictionary<PhysicalButton, ActionBinding>();
         Deck ??= [];
+        Gamepad ??= new Dictionary<PhysicalButton, PadControl>();
+        foreach (var (button, control) in GamepadMapping.Create())
+            if (!Gamepad.TryGetValue(button, out var current) || !Enum.IsDefined(current)) Gamepad[button] = control;
         foreach (var button in Enum.GetValues<PhysicalButton>())
         {
             if (!Buttons.TryGetValue(button, out var binding) || binding is null) Buttons[button] = new ActionBinding();

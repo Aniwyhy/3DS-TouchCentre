@@ -19,6 +19,9 @@
 #define LINK_TIMEOUT_MS 5000
 #define PING_INTERVAL_MS 1000
 #define STICK_DEADZONE 12
+#define GAME_DEADZONE 10
+#define TOUCH_STICK_RADIUS 45
+#define GAME_QUIT_HOLD_MS 1500
 
 typedef enum { STATE_SEARCHING, STATE_CONNECTING, STATE_HANDSHAKE, STATE_CONNECTED, STATE_ERROR } State;
 
@@ -46,6 +49,9 @@ static int sentStick[4];
 static Hit activeHit = { HIT_NONE, -1 };
 static bool touching;
 static int sentX, sentY;
+static int stickOriginX, stickOriginY;
+static char modeError[96];
+static u64 quitHeldSince;
 
 static void loadSettings(void)
 {
@@ -87,6 +93,8 @@ static void resetInput(void)
     activeHit.kind = HIT_NONE;
     activeHit.id = -1;
     touching = false;
+    modeError[0] = '\0';
+    quitHeldSince = 0;
 }
 
 static void enterState(State next)
@@ -173,6 +181,8 @@ static void handleLine(const char *line)
         char message[128];
         snprintf(message, sizeof(message), "Refused: %.100s", line + 5);
         fail(message);
+    } else if (!strncmp(line, "MODE game ", 10)) {
+        snprintf(modeError, sizeof(modeError), "%.95s", strcmp(line + 10, "ok") ? line + 10 : "");
     } else if (!strncmp(line, "BTN ", 4)) {
         int id = -1, consumed = 0;
         unsigned int rgb = 0;
@@ -204,11 +214,29 @@ static int deadzone(int value)
 static void releaseTouch(void)
 {
     if (!touching) return;
-    if (activeHit.kind == HIT_PAD || activeHit.kind == HIT_SCROLL) connSend(&conn, "U");
+    if (activeHit.kind == HIT_PAD || activeHit.kind == HIT_SCROLL || activeHit.kind == HIT_STICK) connSend(&conn, "U");
     else if (activeHit.kind == HIT_BUTTON) connSend(&conn, "V %d 0", activeHit.id);
     touching = false;
     activeHit.kind = HIT_NONE;
     activeHit.id = -1;
+}
+
+static int clamp100(int value)
+{
+    return value > 100 ? 100 : value < -100 ? -100 : value;
+}
+
+static void switchView(View next)
+{
+    bool wasGame = view == VIEW_GAME;
+    view = next;
+    if (wasGame == (next == VIEW_GAME)) return;
+    modeError[0] = '\0';
+    quitHeldSince = 0;
+    connSend(&conn, "M %s", next == VIEW_GAME ? "game" : "pad");
+    /* The computer forgets what was held when the mode changes, so report it again. */
+    sentMask = 0;
+    memset(sentStick, 0, sizeof(sentStick));
 }
 
 static void sendInput(u32 held, bool newKeys)
@@ -225,6 +253,15 @@ static void sendInput(u32 held, bool newKeys)
     APT_CheckNew3DS(&isNew3ds);
     if (isNew3ds) hidCstickRead(&cstick);
     int stick[4] = { deadzone(circle.dx), deadzone(circle.dy), deadzone(cstick.dx), deadzone(cstick.dy) };
+    if (view == VIEW_GAME) {
+        /* Games want a round dead zone, or diagonals snap to the axes. */
+        bool circleIdle = circle.dx * circle.dx + circle.dy * circle.dy < GAME_DEADZONE * GAME_DEADZONE;
+        bool cstickIdle = cstick.dx * cstick.dx + cstick.dy * cstick.dy < GAME_DEADZONE * GAME_DEADZONE;
+        stick[0] = circleIdle ? 0 : circle.dx;
+        stick[1] = circleIdle ? 0 : circle.dy;
+        stick[2] = cstickIdle ? 0 : cstick.dx;
+        stick[3] = cstickIdle ? 0 : cstick.dy;
+    }
     if (memcmp(stick, sentStick, sizeof(stick)) != 0) {
         connSend(&conn, "A %d %d %d %d", stick[0], stick[1], stick[2], stick[3]);
         memcpy(sentStick, stick, sizeof(stick));
@@ -246,9 +283,19 @@ static void sendInput(u32 held, bool newKeys)
         if (activeHit.kind == HIT_BUTTON) {
             connSend(&conn, "V %d 1", activeHit.id);
         } else if (activeHit.kind == HIT_SWITCH_VIEW) {
-            view = view == VIEW_PAD ? VIEW_DECK : VIEW_PAD;
+            switchView((View)activeHit.id);
         }
         sentX = sentY = -1;
+        stickOriginX = touch.px;
+        stickOriginY = touch.py;
+    }
+
+    /* The stick centres wherever the stylus lands. */
+    if (activeHit.kind == HIT_STICK && (touch.px != sentX || touch.py != sentY)) {
+        connSend(&conn, "R %d %d", clamp100((touch.px - stickOriginX) * 100 / TOUCH_STICK_RADIUS),
+                 clamp100((stickOriginY - touch.py) * 100 / TOUCH_STICK_RADIUS));
+        sentX = touch.px;
+        sentY = touch.py;
     }
 
     if ((activeHit.kind == HIT_PAD || activeHit.kind == HIT_SCROLL) && (touch.px != sentX || touch.py != sentY)) {
@@ -358,6 +405,11 @@ static void draw(void)
         title = "Connected";
         snprintf(detail, sizeof(detail), "%s", pcName);
         help = "Hold START + SELECT to quit";
+        if (view == VIEW_GAME) {
+            title = modeError[0] ? "Controller unavailable" : "Controller mode";
+            if (modeError[0]) snprintf(detail, sizeof(detail), "%s", modeError);
+            help = "Hold START + SELECT for 2 seconds to quit";
+        }
         break;
     case STATE_ERROR:
         title = "Disconnected";
@@ -392,7 +444,13 @@ int main(void)
         u32 held = hidKeysHeld();
 
         if (state == STATE_CONNECTED) {
-            if ((held & KEY_START) && (held & KEY_SELECT)) break;
+            if ((held & KEY_START) && (held & KEY_SELECT)) {
+                /* Games use these two together, so controller mode wants a long hold. */
+                if (!quitHeldSince) quitHeldSince = osGetTime();
+                if (view != VIEW_GAME || osGetTime() - quitHeldSince >= GAME_QUIT_HOLD_MS) break;
+            } else {
+                quitHeldSince = 0;
+            }
         } else if (down & KEY_START) {
             break;
         }

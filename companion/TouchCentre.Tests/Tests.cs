@@ -336,3 +336,89 @@ public class ServerTests
         Assert.Empty(input.Log);
     }
 }
+
+internal sealed class FakeGamepad : IGamepad
+{
+    public bool Connected;
+    public string? Fail;
+    public GamepadState State;
+
+    public void Connect()
+    {
+        if (Fail is not null) throw new InvalidOperationException(Fail);
+        Connected = true;
+    }
+
+    public void Submit(GamepadState state) => State = state;
+
+    public void Disconnect() => Connected = false;
+}
+
+public class GamepadTests
+{
+    private readonly FakeInjector _input = new();
+    private readonly FakeGamepad _pad = new();
+
+    private InputController Create() => new(_input, AppConfig.CreateDefault(), () => 0, _pad);
+
+    private static uint Bit(PhysicalButton button) => 1u << (int)button;
+
+    [Fact]
+    public async Task MapsByPositionAndSendsNothingToKeyboardOrMouse()
+    {
+        await using var controller = Create();
+        Assert.Null(controller.SetGamepadMode(true));
+        controller.SetButtonMask(Bit(PhysicalButton.A) | Bit(PhysicalButton.L));
+        controller.VirtualButton(InputController.FirstPadButton, true);
+        controller.VirtualButton(0, true);
+        controller.Sticks(145, 0, 0, -145);
+        controller.Tick();
+
+        Assert.Equal(PadButtons.B | PadButtons.LB, _pad.State.Buttons);
+        Assert.Equal(255, _pad.State.LeftTrigger);
+        Assert.Equal(short.MaxValue, _pad.State.LeftX);
+        Assert.Equal(-short.MaxValue, _pad.State.RightY);
+        Assert.Empty(_input.Log);
+    }
+
+    [Fact]
+    public async Task TouchStickOverridesCStickUntilLifted()
+    {
+        await using var controller = Create();
+        controller.SetGamepadMode(true);
+        controller.TouchStick(0, 100);
+        Assert.Equal(short.MaxValue, _pad.State.RightY);
+        controller.TouchEnd();
+        Assert.Equal(0, _pad.State.RightY);
+    }
+
+    [Fact]
+    public async Task LeavingTheModeUnplugsAndSwitchingReleasesMouse()
+    {
+        await using var controller = Create();
+        controller.SetButtonMask(Bit(PhysicalButton.L));
+        controller.SetGamepadMode(true);
+        Assert.Equal(["Left down", "Left up"], _input.Log);
+        Assert.True(_pad.Connected);
+        controller.ReleaseAll();
+        Assert.False(_pad.Connected);
+    }
+
+    [Fact]
+    public async Task ReportsWhyTheControllerCannotStart()
+    {
+        _pad.Fail = "no driver";
+        await using var controller = Create();
+        Assert.Equal("no driver", controller.SetGamepadMode(true));
+        controller.SetButtonMask(Bit(PhysicalButton.L));
+        Assert.Equal(["Left down"], _input.Log);
+    }
+
+    [Fact]
+    public void DiagonalSticksStayInsideTheCircle()
+    {
+        var (x, y) = GamepadMapping.Axis(145, 145, 145);
+        Assert.Equal(x, y);
+        Assert.InRange(x, 23000, 23300);
+    }
+}

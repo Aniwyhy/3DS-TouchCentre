@@ -210,18 +210,21 @@ public sealed class TouchServer : IAsyncDisposable
                     continue;
                 }
 
+                string? reply = null;
                 lock (_gate)
                 {
                     if (_active != session) break;
                     try
                     {
-                        Dispatch(line);
+                        reply = Dispatch(line);
                     }
                     catch (Exception e)
                     {
                         Error?.Invoke($"Input failed: {e.Message}");
                     }
                 }
+
+                if (reply is not null) await session.SendAsync(reply, WriteTimeout);
             }
         }
         catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException or InvalidDataException)
@@ -282,11 +285,19 @@ public sealed class TouchServer : IAsyncDisposable
         return null;
     }
 
-    private void Dispatch(string line)
+    /// <summary>Applies one input message and returns the reply to send, if any.</summary>
+    private string? Dispatch(string line)
     {
         var p = line.Split(' ');
         switch (p)
         {
+            case ["M", "game" or "pad"]:
+                var problem = _controller.SetGamepadMode(p[1] == "game");
+                Log?.Invoke(problem is null ? $"mode: {p[1]}" : $"mode {p[1]} failed: {problem}");
+                return $"MODE {p[1]} {(problem is null ? "ok" : Clean(problem, 80))}\n";
+            case ["R", var rx, var ry] when Int(rx, out var px) && Int(ry, out var py):
+                _controller.TouchStick(Math.Clamp(px, -100, 100), Math.Clamp(py, -100, 100));
+                break;
             case ["T", "P" or "S", var x, var y] when Int(x, out var tx) && Int(y, out var ty):
                 _controller.Touch(p[1][0], Math.Clamp(tx, 0, 319), Math.Clamp(ty, 0, 239));
                 break;
@@ -303,6 +314,8 @@ public sealed class TouchServer : IAsyncDisposable
                 _controller.Sticks(Stick(cx), Stick(cy), Stick(sx), Stick(sy));
                 break;
         }
+
+        return null;
 
         static bool Int(string s, out int value) =>
             int.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);

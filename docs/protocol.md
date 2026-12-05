@@ -26,6 +26,8 @@ close the connection.
 | `K <hex mask>` | Physical buttons currently held (bit order below). |
 | `V <id> <1 or 0>` | On-screen button pressed or released. 0-11 are configurable, 100 is left click, 101 is right click. |
 | `A <cx> <cy> <sx> <sy>` | Circle Pad and C-Stick position. |
+| `M game` or `M pad` | Enter or leave controller mode. Everything held is released first. |
+| `R <x> <y>` | Touchscreen right stick in controller mode, -100 to 100, up positive. `U` centres it. |
 | `PING` | Sent every second. |
 
 Button mask bits, from bit 0: A, B, X, Y, L, R, ZL, ZR, Up, Down, Left, Right, Start, Select.
@@ -40,6 +42,10 @@ Button mask bits, from bit 0: A, B, X, Y, L, R, ZL, ZR, Up, Down, Left, Right, S
 | `DENY <reason>` | Refused; the connection closes. |
 | `CFG` / `BTN <id> <rrggbb> <label>` / `END` | Button layout. Sent after `OK` and on every change. |
 | `PONG` | Reply to `PING`. |
+| `MODE <game or pad> <ok or reason>` | Answer to `M`. |
+
+In controller mode `K`, `A` and `V 200`-`206` (LT, RT, LB, RB, L3, R3, Guide) drive a
+virtual Xbox 360 controller instead of the keyboard and mouse.
 
 ## Safety rules
 

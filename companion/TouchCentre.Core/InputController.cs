@@ -27,6 +27,10 @@ public sealed class InputController : IAsyncDisposable
 {
     public const int VirtualLeftClick = 100;
     public const int VirtualRightClick = 101;
+    public const int FirstPadButton = 200;
+
+    private const double CircleMax = 145;
+    private const double TouchStickMax = 100;
 
     private const int TapMaxMs = 220;
     private const int TapDragWindowMs = 250;
@@ -45,6 +49,13 @@ public sealed class InputController : IAsyncDisposable
     private readonly object _gate = new();
 
     private AppConfig _config;
+    private readonly IGamepad? _gamepad;
+    private bool _gamepadMode;
+    private uint _padTouch;
+    private (int X, int Y) _touchStick;
+    private GamepadState _lastPadState;
+
+    public event Action<bool>? GamepadModeChanged;
 
     // Reference counted, so two bindings holding the same key do not release each other early.
     private readonly Dictionary<Key, int> _keys = new();
@@ -79,8 +90,9 @@ public sealed class InputController : IAsyncDisposable
         public long NextRepeat;
     }
 
-    public InputController(IInputInjector injector, AppConfig config, Func<long>? clock = null)
+    public InputController(IInputInjector injector, AppConfig config, Func<long>? clock = null, IGamepad? gamepad = null)
     {
+        _gamepad = gamepad;
         _injector = injector;
         _config = config.Clone().Normalize();
         _clock = clock ?? (() => Environment.TickCount64);
@@ -90,7 +102,71 @@ public sealed class InputController : IAsyncDisposable
 
     public void UpdateConfig(AppConfig config)
     {
-        lock (_gate) _config = config.Clone().Normalize();
+        lock (_gate)
+        {
+            _config = config.Clone().Normalize();
+            SubmitPad();
+        }
+    }
+
+    // ----- Controller mode -----
+
+    /// <summary>Switches between trackpad and controller. Returns why it failed, or null.</summary>
+    public string? SetGamepadMode(bool on)
+    {
+        lock (_gate)
+        {
+            if (on == _gamepadMode) return null;
+        }
+
+        ReleaseAll();
+        if (!on) return null;
+        lock (_gate)
+        {
+            if (_gamepad is null) return "Controller mode needs the Windows companion app";
+            try
+            {
+                _gamepad.Connect();
+            }
+            catch (InvalidOperationException e)
+            {
+                return e.Message;
+            }
+
+            _gamepadMode = true;
+            _lastPadState = default;
+        }
+
+        GamepadModeChanged?.Invoke(true);
+        return null;
+    }
+
+    /// <summary>The touchscreen right stick, each axis from -100 to 100, up positive.</summary>
+    public void TouchStick(int x, int y)
+    {
+        lock (_gate)
+        {
+            _touchStick = (x, y);
+            SubmitPad();
+        }
+    }
+
+    private void SubmitPad()
+    {
+        if (!_gamepadMode) return;
+        var held = new List<PadControl>();
+        foreach (var button in Enum.GetValues<PhysicalButton>())
+            if ((_mask & (1u << (int)button)) != 0) held.Add(_config.Gamepad[button]);
+        for (var i = 0; i < GamepadMapping.TouchButtons.Length; i++)
+            if ((_padTouch & (1u << i)) != 0) held.Add(GamepadMapping.TouchButtons[i]);
+
+        var right = _touchStick != default
+            ? GamepadMapping.Axis(_touchStick.X, _touchStick.Y, TouchStickMax)
+            : GamepadMapping.Axis(_cstickX, _cstickY, CircleMax);
+        var state = GamepadMapping.Compose(held, GamepadMapping.Axis(_circleX, _circleY, CircleMax), right);
+        if (state == _lastPadState) return;
+        _lastPadState = state;
+        _gamepad!.Submit(state);
     }
 
     // ----- Touch -----
@@ -143,7 +219,12 @@ public sealed class InputController : IAsyncDisposable
 
     public void TouchEnd()
     {
-        lock (_gate) EndTouch(_clock());
+        lock (_gate)
+        {
+            _touchStick = default;
+            SubmitPad();
+            EndTouch(_clock());
+        }
     }
 
     private void EndTouch(long now)
@@ -173,6 +254,13 @@ public sealed class InputController : IAsyncDisposable
     {
         lock (_gate)
         {
+            if (_gamepadMode)
+            {
+                _mask = mask;
+                SubmitPad();
+                return;
+            }
+
             foreach (var button in Enum.GetValues<PhysicalButton>())
             {
                 var bit = 1u << (int)button;
@@ -190,6 +278,16 @@ public sealed class InputController : IAsyncDisposable
     {
         lock (_gate)
         {
+            var pad = id - FirstPadButton;
+            if (pad >= 0 && pad < GamepadMapping.TouchButtons.Length)
+            {
+                _padTouch = down ? _padTouch | (1u << pad) : _padTouch & ~(1u << pad);
+                SubmitPad();
+                return;
+            }
+
+            if (_gamepadMode) return;
+
             ActionBinding binding;
             if (id == VirtualLeftClick) binding = new ActionBinding { Type = ActionType.Mouse, Value = "left" };
             else if (id == VirtualRightClick) binding = new ActionBinding { Type = ActionType.Mouse, Value = "right" };
@@ -287,6 +385,7 @@ public sealed class InputController : IAsyncDisposable
             _circleY = circleY;
             _cstickX = cstickX;
             _cstickY = cstickY;
+            SubmitPad();
         }
     }
 
@@ -298,6 +397,7 @@ public sealed class InputController : IAsyncDisposable
             var now = _clock();
             var seconds = Math.Clamp(now - _lastTick, 0, 50) / 1000.0;
             _lastTick = now;
+            if (_gamepadMode) return;
 
             ApplyStick(_config.Pointer.CirclePad, _circleX, _circleY, seconds);
             ApplyStick(_config.Pointer.CStick, _cstickX, _cstickY, seconds);
@@ -430,8 +530,20 @@ public sealed class InputController : IAsyncDisposable
     /// <summary>Releases everything and abandons queued macros. Used when the 3DS goes away.</summary>
     public void ReleaseAll()
     {
+        var leftGamepad = false;
         lock (_gate)
         {
+            if (_gamepadMode)
+            {
+                // Unplugging also lets go of everything the game saw as held.
+                _gamepadMode = false;
+                leftGamepad = true;
+                _gamepad!.Disconnect();
+            }
+
+            _padTouch = 0;
+            _touchStick = default;
+
             _macroCancel.Cancel();
             _macroCancel = new CancellationTokenSource();
             while (_macros.Reader.TryRead(out _)) { }
@@ -446,6 +558,8 @@ public sealed class InputController : IAsyncDisposable
             _dragging = _dragCandidate = false;
             _circleX = _circleY = _cstickX = _cstickY = 0;
         }
+
+        if (leftGamepad) GamepadModeChanged?.Invoke(false);
     }
 
     public async ValueTask DisposeAsync()

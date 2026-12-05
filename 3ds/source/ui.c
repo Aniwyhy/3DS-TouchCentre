@@ -12,6 +12,9 @@
 #define DECK_COLS 4
 #define DECK_ROWS 3
 #define CELL_W (SCREEN_W / DECK_COLS)
+#define GAME_TOP_H 52
+#define GAME_SIDE_W 60
+#define GAME_COLOR 0x3A4250
 
 static C3D_RenderTarget *top;
 static C3D_RenderTarget *bottom;
@@ -43,12 +46,37 @@ static int deckRowY(int row)
     return row * BAR_Y / DECK_ROWS;
 }
 
+/* Left to right along the top of the controller screen. */
+static const int gameTop[] = { VBUTTON_LT, VBUTTON_LB, VBUTTON_GUIDE, VBUTTON_RB, VBUTTON_RT };
+static const char *gameTopNames[] = { "LT", "LB", "Guide", "RB", "RT" };
+#define GAME_TOP_COUNT 5
+
 Hit uiHitTest(View view, int x, int y)
 {
     Hit hit = { HIT_NONE, -1 };
+    if (view == VIEW_GAME) {
+        if (y >= BAR_Y) {
+            hit.kind = HIT_SWITCH_VIEW;
+            hit.id = VIEW_PAD;
+        } else if (y < GAME_TOP_H) {
+            hit.kind = HIT_BUTTON;
+            hit.id = gameTop[x * GAME_TOP_COUNT / SCREEN_W];
+        } else if (x < GAME_SIDE_W) {
+            hit.kind = HIT_BUTTON;
+            hit.id = VBUTTON_L3;
+        } else if (x >= SCREEN_W - GAME_SIDE_W) {
+            hit.kind = HIT_BUTTON;
+            hit.id = VBUTTON_R3;
+        } else {
+            hit.kind = HIT_STICK;
+        }
+        return hit;
+    }
+
     if (view == VIEW_DECK) {
         if (y >= BAR_Y) {
             hit.kind = HIT_SWITCH_VIEW;
+            hit.id = x < SCREEN_W / 2 ? VIEW_PAD : VIEW_GAME;
         } else {
             int row = y * DECK_ROWS / BAR_Y;
             hit.kind = HIT_BUTTON;
@@ -69,6 +97,7 @@ Hit uiHitTest(View view, int x, int y)
             hit.id = VBUTTON_RIGHT_CLICK;
         } else {
             hit.kind = HIT_SWITCH_VIEW;
+            hit.id = VIEW_DECK;
         }
     } else {
         hit.kind = x >= SCROLL_X ? HIT_SCROLL : HIT_PAD;
@@ -103,15 +132,37 @@ static void drawKey(float x, float y, float w, float h, const char *label, unsig
     drawText(label, x + w / 2, y + h / 2 - 8, 0.5f, textColor, w - 10);
 }
 
+static void drawGame(int pressedId)
+{
+    for (int i = 0; i < GAME_TOP_COUNT; i++)
+        drawKey(i * SCREEN_W / GAME_TOP_COUNT, 0, SCREEN_W / GAME_TOP_COUNT, GAME_TOP_H,
+                gameTopNames[i], GAME_COLOR, pressedId == gameTop[i]);
+
+    drawKey(0, GAME_TOP_H, GAME_SIDE_W, BAR_Y - GAME_TOP_H, "L3", GAME_COLOR, pressedId == VBUTTON_L3);
+    drawKey(SCREEN_W - GAME_SIDE_W, GAME_TOP_H, GAME_SIDE_W, BAR_Y - GAME_TOP_H, "R3", GAME_COLOR,
+            pressedId == VBUTTON_R3);
+    C2D_DrawRectSolid(GAME_SIDE_W + 2, GAME_TOP_H + 2, 0.4f, SCREEN_W - 2 * GAME_SIDE_W - 4,
+                      BAR_Y - GAME_TOP_H - 4, C2D_Color32(0x22, 0x27, 0x30, 0xFF));
+    drawText("Right stick", SCREEN_W / 2, (GAME_TOP_H + BAR_Y) / 2 - 8, 0.5f,
+             C2D_Color32(0x70, 0x7C, 0x90, 0xFF), 180);
+    drawKey(0, BAR_Y, SCREEN_W, BAR_H, "Exit controller mode", 0x303846, false);
+}
+
 static void drawBottom(View view, const DeckButton *deck, int pressedId)
 {
+    if (view == VIEW_GAME) {
+        drawGame(pressedId);
+        return;
+    }
+
     if (view == VIEW_DECK) {
         for (int i = 0; i < DECK_BUTTONS; i++) {
             int row = i / DECK_COLS, col = i % DECK_COLS;
             drawKey(col * CELL_W, deckRowY(row), CELL_W, deckRowY(row + 1) - deckRowY(row),
                     deck[i].label, deck[i].rgb, pressedId == i);
         }
-        drawKey(0, BAR_Y, SCREEN_W, BAR_H, "Back to trackpad", 0x303846, false);
+        drawKey(0, BAR_Y, SCREEN_W / 2, BAR_H, "Trackpad", 0x303846, false);
+        drawKey(SCREEN_W / 2, BAR_Y, SCREEN_W / 2, BAR_H, "Controller", 0x2F6B4F, false);
         return;
     }
 

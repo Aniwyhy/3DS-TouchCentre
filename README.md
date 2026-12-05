@@ -58,6 +58,29 @@ Default console buttons (all configurable):
 
 The Circle Pad moves the pointer and the C-Stick scrolls. Hold **START + SELECT** to quit.
 
+## Controller mode (Windows only)
+
+Turns the console into an Xbox 360 controller for Steam and other games. On the console tap
+**Deck**, then **Controller**. It needs the [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases)
+driver on the PC. That project is retired, but its last release still works on Windows 10 and 11.
+
+| Console | Controller |
+| --- | --- |
+| Circle Pad | Left stick |
+| C-Stick (New models) or the middle of the touchscreen | Right stick |
+| B, A, Y, X | A, B, X, Y (same positions as an Xbox pad) |
+| L, R | LB, RB |
+| ZL, ZR (New models) | LT, RT |
+| START, SELECT, D-pad | Menu, View, D-pad |
+| Touchscreen | LT, RT, LB, RB, L3, R3, Guide |
+
+The companion's **Controller** tab remaps the console buttons, can match button letters
+instead of positions, and can make L and R the triggers.
+
+The touchscreen is single-touch, so you cannot use the touch right stick and a touch button
+at the same time. Hold START + SELECT for 2 seconds to quit while in this mode.
+Controller mode is not available on macOS, which does not let ordinary apps create game controllers.
+
 ## Configuring buttons
 
 In the companion app, pick a touch button (label, colour, action) or a console button.
