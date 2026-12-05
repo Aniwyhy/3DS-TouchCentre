@@ -36,7 +36,7 @@ static int discoveryFd = -1;
 static DeckButton deck[DECK_BUTTONS];
 static View view = VIEW_PAD;
 static char pcName[TC_NAME_MAX];
-static char errorText[128];
+static char errorMessage[128];
 static char targetHost[TC_HOST_MAX];
 static int targetPort;
 static u64 stateSince, lastReceived, lastPing, lastDiscovery;
@@ -109,7 +109,7 @@ static void fail(const char *message)
 {
     connClose(&conn);
     discoveryClose(&discoveryFd);
-    snprintf(errorText, sizeof(errorText), "%s", message);
+    snprintf(errorMessage, sizeof(errorMessage), "%s", message);
     enterState(STATE_ERROR);
 }
 
@@ -362,7 +362,7 @@ static void draw(void)
         break;
     case STATE_ERROR:
         title = "Disconnected";
-        snprintf(detail, sizeof(detail), "%s", errorText);
+        snprintf(detail, sizeof(detail), "%s", errorMessage);
         help = "A: retry    X: enter IP address    START: quit";
         break;
     }
