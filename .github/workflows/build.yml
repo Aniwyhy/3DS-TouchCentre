@@ -1,0 +1,55 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  console:
+    name: 3DS app
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make -C 3ds
+      - uses: actions/upload-artifact@v7
+        with:
+          name: 3ds-touchcentre-3dsx
+          path: 3ds/3ds-touchcentre.3dsx
+          if-no-files-found: error
+
+  windows:
+    name: Companion (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test companion/TouchCentre.slnx -c Release
+      - run: dotnet publish companion/TouchCentre.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist/windows
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TouchCentre-windows-x64
+          path: dist/windows
+
+  mac:
+    name: Companion (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test companion/TouchCentre.slnx -c Release
+      - run: bash companion/packaging/build-mac.sh osx-arm64
+      - run: bash companion/packaging/build-mac.sh osx-x64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: TouchCentre-macos
+          path: companion/dist/*.zip
+          if-no-files-found: error
