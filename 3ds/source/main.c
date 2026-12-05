@@ -82,7 +82,7 @@ static void resetDeck(void)
 {
     for (int i = 0; i < DECK_BUTTONS; i++) {
         snprintf(deck[i].label, sizeof(deck[i].label), "%d", i + 1);
-        deck[i].rgb = 0x303846;
+        deck[i].rgb = 0xFFFFFF;
     }
 }
 

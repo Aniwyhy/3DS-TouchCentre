@@ -2,8 +2,10 @@ using System.Net.Sockets;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using TouchCentre.App.Platform;
 using TouchCentre.Core;
@@ -14,8 +16,10 @@ internal sealed class MainWindow : Window
 {
     private static readonly string[] Palette =
     [
-        "#303846", "#2D5B8C", "#2F6B4F", "#7A4A2A", "#8C2F39", "#4B3F72", "#1F6F78", "#C9A227",
+        "#FFFFFF", "#2FA8E0", "#6CC04A", "#F59B23", "#E8505B", "#8E6CC9", "#1FBFB8", "#F7C72B",
     ];
+
+    private readonly Ellipse _dot = new() { Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center };
 
     private readonly string _configPath = Path.Combine(JsonFile.DefaultDirectory, "config.json");
     private readonly AppConfig _config;
@@ -26,16 +30,18 @@ internal sealed class MainWindow : Window
 
     private readonly TextBlock _status = new() { FontSize = 20, FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _address = new() { Opacity = 0.75, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _pin = new() { FontSize = 30, FontWeight = FontWeight.Bold, LetterSpacing = 4 };
-    private readonly TextBlock _problem = new() { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+    private readonly TextBlock _pin = new() { FontSize = 28, FontWeight = FontWeight.Bold, LetterSpacing = 4 };
+    private readonly TextBlock _problem = new() { Classes = { "problem" }, IsVisible = false };
 
     public MainWindow()
     {
         Title = "3DS TouchCentre";
-        Width = 900;
-        Height = 660;
-        MinWidth = 760;
-        MinHeight = 560;
+        Width = 960;
+        Height = 700;
+        MinWidth = 820;
+        MinHeight = 600;
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://TouchCentre/Assets/icon.png")));
+        ShowDot();
 
         _config = JsonFile.LoadConfig(_configPath, out var warning);
         if (warning is not null) ShowProblem(warning);
@@ -135,8 +141,15 @@ internal sealed class MainWindow : Window
         ShowStatus();
     }
 
-    private void ShowStatus() =>
+    private void ShowStatus()
+    {
         _status.Text = _client is null ? "Waiting for a 3DS..." : $"Connected to {_client}{(_gamepadMode ? " (controller mode)" : "")}";
+        ShowDot();
+    }
+
+    // Orange while waiting, green when connected, blue in controller mode.
+    private void ShowDot() =>
+        _dot.Fill = new SolidColorBrush(Color.Parse(_client is null ? "#F59B23" : _gamepadMode ? "#1AAFE0" : "#6CC04A"));
 
     private void ShowProblem(string message)
     {
@@ -166,24 +179,38 @@ internal sealed class MainWindow : Window
 
     private Control BuildLayout()
     {
-        var left = new StackPanel { Spacing = 4, Children = { _status, _address, _problem } };
-        var right = new StackPanel
+        var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _dot, _status } };
+        var left = new StackPanel
         {
-            HorizontalAlignment = HorizontalAlignment.Right,
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { statusRow, _address, _problem },
+        };
+        var right = new Border
+        {
+            Classes = { "bubble" },
             Margin = new Thickness(16, 0, 0, 0),
-            Children = { new TextBlock { Text = "Pairing PIN", Opacity = 0.65 }, _pin },
+            Child = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = "Pairing PIN", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center },
+                    _pin,
+                },
+            },
         };
         Grid.SetColumn(right, 1);
-        var header = new Grid
+        var header = new Border
         {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            Margin = new Thickness(16, 12),
-            Children = { left, right },
+            Classes = { "card" },
+            Padding = new Thickness(20, 12),
+            Margin = new Thickness(16, 14, 16, 10),
+            Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { left, right } },
         };
 
         var tabs = new TabControl
         {
-            Margin = new Thickness(8, 0),
+            Margin = new Thickness(12, 0, 12, 4),
             ItemsSource = new[]
             {
                 new TabItem { Header = "Touch buttons", Content = BuildDeckTab() },
@@ -200,23 +227,22 @@ internal sealed class MainWindow : Window
         return root;
     }
 
+    private static Border Card(Control content) =>
+        new() { Classes = { "card" }, Margin = new Thickness(4, 8, 4, 10), Child = content };
+
     private static Control TwoColumns(Control left, Control right)
     {
-        var scroll = new ScrollViewer { Content = right, Margin = new Thickness(20, 0, 0, 0) };
-        Grid.SetColumn(scroll, 1);
-        return new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,320"),
-            Margin = new Thickness(8, 12),
-            Children = { left, scroll },
-        };
+        var leftCard = Card(left);
+        var rightCard = Card(new ScrollViewer { Content = right });
+        Grid.SetColumn(rightCard, 1);
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("*,340"), Children = { leftCard, rightCard } };
     }
 
     private Control BuildDeckTab()
     {
-        var grid = new UniformGrid { Columns = 4, Rows = 3, Height = 260, VerticalAlignment = VerticalAlignment.Top };
+        var grid = new UniformGrid { Columns = 4, Rows = 3, Height = 300, VerticalAlignment = VerticalAlignment.Top };
         var tiles = new Button[AppConfig.DeckSize];
-        var heading = new TextBlock { FontSize = 16, FontWeight = FontWeight.SemiBold };
+        var heading = new TextBlock { Classes = { "heading" }, TextWrapping = TextWrapping.Wrap };
         var label = new TextBox { PlaceholderText = "Label shown on the 3DS", MaxLength = 20 };
         var colors = new WrapPanel();
         var editor = new ActionEditor();
@@ -226,13 +252,14 @@ internal sealed class MainWindow : Window
         {
             var slot = _config.Deck[i];
             var color = Color.TryParse(slot.Color, out var parsed) ? parsed : Color.Parse(Palette[0]);
-            var bright = color.R * 299 + color.G * 587 + color.B * 114 > 150000;
+            var bright = color.R * 299 + color.G * 587 + color.B * 114 > 175000;
             tiles[i].Background = new SolidColorBrush(color);
-            tiles[i].BorderBrush = i == selected ? Brushes.White : Brushes.Transparent;
+            tiles[i].Classes.Set("selected", i == selected);
             tiles[i].Content = new TextBlock
             {
                 Text = slot.Label,
-                Foreground = bright ? Brushes.Black : Brushes.White,
+                FontWeight = FontWeight.SemiBold,
+                Foreground = bright ? new SolidColorBrush(Color.Parse("#454B55")) : Brushes.White,
                 TextWrapping = TextWrapping.Wrap,
                 TextAlignment = TextAlignment.Center,
             };
@@ -254,12 +281,10 @@ internal sealed class MainWindow : Window
             var index = i;
             tiles[i] = new Button
             {
+                Classes = { "tile" },
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 VerticalAlignment = VerticalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Center,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(3),
-                BorderThickness = new Thickness(2),
+                Margin = new Thickness(1),
             };
             tiles[i].Click += (_, _) => Select(index);
             grid.Children.Add(tiles[i]);
@@ -278,6 +303,7 @@ internal sealed class MainWindow : Window
         {
             var swatch = new Button
             {
+                Classes = { "swatch" },
                 Width = 30,
                 Height = 30,
                 Margin = new Thickness(0, 0, 6, 6),
@@ -303,7 +329,7 @@ internal sealed class MainWindow : Window
     {
         var buttons = Enum.GetValues<PhysicalButton>();
         var list = new ListBox();
-        var heading = new TextBlock { FontSize = 16, FontWeight = FontWeight.SemiBold };
+        var heading = new TextBlock { Classes = { "heading" } };
         var note = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.65, FontSize = 12 };
         var editor = new ActionEditor();
         var items = new ListBoxItem[buttons.Length];
@@ -345,7 +371,7 @@ internal sealed class MainWindow : Window
 
     private Control BuildControllerTab()
     {
-        var panel = new StackPanel { Spacing = 10, Margin = new Thickness(8, 12) };
+        var panel = new StackPanel { Spacing = 10 };
         panel.Children.Add(new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
@@ -405,13 +431,13 @@ internal sealed class MainWindow : Window
             Text = "Circle Pad is the left stick. The right stick is the touchscreen, or the C-Stick on New models. " +
                    "The touchscreen also has LT, RT, LB, RB, L3, R3 and Guide.",
         });
-        return new ScrollViewer { Content = panel };
+        return Card(new ScrollViewer { Content = panel });
     }
 
     private Control BuildSettingsTab()
     {
         var pointer = _config.Pointer;
-        var panel = new StackPanel { Spacing = 10, Margin = new Thickness(8, 12), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
+        var panel = new StackPanel { Spacing = 10, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
 
         void AddSlider(string name, double min, double max, double value, Action<double> set)
         {
@@ -479,6 +505,6 @@ internal sealed class MainWindow : Window
         };
         panel.Children.Add(forget);
 
-        return new ScrollViewer { Content = panel };
+        return Card(new ScrollViewer { Content = panel });
     }
 }

@@ -26,7 +26,7 @@ internal sealed class ActionEditor : StackPanel
     private readonly TextBox _value = new() { TextWrapping = TextWrapping.Wrap };
     private readonly ToggleButton _record = new() { Content = "Record shortcut" };
     private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Opacity = 0.65, FontSize = 12 };
-    private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Orange };
+    private readonly TextBlock _error = new() { Classes = { "problem" } };
 
     private ActionBinding _binding = new();
     private bool _loading;

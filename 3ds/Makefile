@@ -44,7 +44,7 @@ export INCLUDE	:=	$(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
 
 export LIBPATHS	:=	$(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
-export APP_ICON	:=	$(CTRULIB)/default_icon.png
+export APP_ICON	:=	$(TOPDIR)/icon.png
 export _3DSXFLAGS	+=	--smdh=$(CURDIR)/$(TARGET).smdh
 
 .PHONY: all clean

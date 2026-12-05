@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
@@ -25,7 +26,8 @@ internal sealed class App : Application
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
-        RequestedThemeVariant = ThemeVariant.Dark;
+        Styles.Add(new StyleInclude(new Uri("avares://TouchCentre/")) { Source = new Uri("avares://TouchCentre/Theme.axaml") });
+        RequestedThemeVariant = ThemeVariant.Light;
         Name = "TouchCentre";
     }
 

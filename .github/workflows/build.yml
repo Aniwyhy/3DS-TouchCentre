@@ -53,3 +53,14 @@ jobs:
           name: TouchCentre-macos
           path: companion/dist/*.zip
           if-no-files-found: error
+
+  preview:
+    name: 3DS screen preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: gcc -Wall -I3ds/preview/stubs -I3ds/source 3ds/preview/preview.c -o preview && ./preview > screens.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: 3ds-screen-preview
+          path: screens.txt

@@ -329,7 +329,7 @@ public sealed class TouchServer : IAsyncDisposable
         {
             var slot = config.Deck[i];
             var color = slot.Color.TrimStart('#');
-            if (color.Length != 6 || !color.All(Uri.IsHexDigit)) color = "303846";
+            if (color.Length != 6 || !color.All(Uri.IsHexDigit)) color = "FFFFFF";
             text.Append("BTN ").Append(i).Append(' ').Append(color).Append(' ').Append(Clean(slot.Label, 20)).Append('\n');
         }
 

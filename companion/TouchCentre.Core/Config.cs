@@ -33,7 +33,7 @@ public sealed class PointerSettings
 public sealed class DeckSlot
 {
     public string Label { get; set; } = "";
-    public string Color { get; set; } = "#303846";
+    public string Color { get; set; } = "#FFFFFF";
     public ActionBinding Action { get; set; } = new();
 
     public DeckSlot Clone() => new() { Label = Label, Color = Color, Action = Action.Clone() };
@@ -81,7 +81,9 @@ public sealed class AppConfig
         {
             Deck[i] ??= new DeckSlot();
             Deck[i].Label ??= "";
-            Deck[i].Color ??= "#303846";
+            Deck[i].Color ??= "#FFFFFF";
+            // Configs saved before the redesign move to the matching new colour.
+            if (RetiredColors.TryGetValue(Deck[i].Color, out var replacement)) Deck[i].Color = replacement;
             Deck[i].Action ??= new ActionBinding();
             Deck[i].Action.Value ??= "";
         }
@@ -89,11 +91,23 @@ public sealed class AppConfig
         return this;
     }
 
+    private static readonly Dictionary<string, string> RetiredColors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["#303846"] = "#FFFFFF",
+        ["#2D5B8C"] = "#2FA8E0",
+        ["#2F6B4F"] = "#6CC04A",
+        ["#7A4A2A"] = "#F59B23",
+        ["#8C2F39"] = "#E8505B",
+        ["#4B3F72"] = "#8E6CC9",
+        ["#1F6F78"] = "#1FBFB8",
+        ["#C9A227"] = "#F7C72B",
+    };
+
     public static AppConfig CreateDefault()
     {
         static ActionBinding Mouse(string button) => new() { Type = ActionType.Mouse, Value = button };
         static ActionBinding Keys(string chord) => new() { Type = ActionType.Shortcut, Value = chord };
-        static DeckSlot Slot(string label, string chord, string color = "#303846") =>
+        static DeckSlot Slot(string label, string chord, string color = "#FFFFFF") =>
             new() { Label = label, Color = color, Action = Keys(chord) };
 
         return new AppConfig
@@ -117,14 +131,14 @@ public sealed class AppConfig
             },
             Deck =
             [
-                Slot("Copy", "mod+c", "#2D5B8C"),
-                Slot("Paste", "mod+v", "#2D5B8C"),
-                Slot("Undo", "mod+z", "#7A4A2A"),
-                Slot("Switch app", OperatingSystem.IsMacOS() ? "cmd+tab" : "alt+tab", "#4B3F72"),
-                Slot("Cut", "mod+x", "#2D5B8C"),
-                Slot("Redo", OperatingSystem.IsMacOS() ? "cmd+shift+z" : "ctrl+y", "#7A4A2A"),
-                Slot("Save", "mod+s", "#2F6B4F"),
-                Slot("Select all", "mod+a", "#2F6B4F"),
+                Slot("Copy", "mod+c", "#2FA8E0"),
+                Slot("Paste", "mod+v", "#2FA8E0"),
+                Slot("Undo", "mod+z", "#F59B23"),
+                Slot("Switch app", OperatingSystem.IsMacOS() ? "cmd+tab" : "alt+tab", "#8E6CC9"),
+                Slot("Cut", "mod+x", "#2FA8E0"),
+                Slot("Redo", OperatingSystem.IsMacOS() ? "cmd+shift+z" : "ctrl+y", "#F59B23"),
+                Slot("Save", "mod+s", "#6CC04A"),
+                Slot("Select all", "mod+a", "#6CC04A"),
                 Slot("Play/Pause", "playpause"),
                 Slot("Vol -", "volumedown"),
                 Slot("Vol +", "volumeup"),

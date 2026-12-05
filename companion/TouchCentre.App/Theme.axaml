@@ -1,0 +1,154 @@
+<!-- Light, glossy and rounded, in the spirit of mid-2010s console menus. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <Color x:Key="SystemAccentColor">#1AAFE0</Color>
+    <Color x:Key="SystemAccentColorDark1">#1599C6</Color>
+    <Color x:Key="SystemAccentColorDark2">#1183AA</Color>
+    <Color x:Key="SystemAccentColorDark3">#0D6D8E</Color>
+    <Color x:Key="SystemAccentColorLight1">#45C1EA</Color>
+    <Color x:Key="SystemAccentColorLight2">#7BD3F1</Color>
+    <Color x:Key="SystemAccentColorLight3">#B3E6F8</Color>
+    <!-- Fluent reads button colours from these resources. -->
+    <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#EFFAFE" />
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#D5F1FB" />
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#CDD5DF" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#1AAFE0" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#1AAFE0" />
+    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#EFFAFE" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#D5F1FB" />
+    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#CDD5DF" />
+    <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#1AAFE0" />
+    <CornerRadius x:Key="ControlCornerRadius">12</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">14</CornerRadius>
+  </Styles.Resources>
+
+  <Style Selector="Window">
+    <Setter Property="Foreground" Value="#454B55" />
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Offset="0" Color="#F8FAFC" />
+        <GradientStop Offset="1" Color="#DCE3EB" />
+      </LinearGradientBrush>
+    </Setter>
+  </Style>
+
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="CornerRadius" Value="22" />
+    <Setter Property="Padding" Value="18" />
+    <Setter Property="BoxShadow" Value="0 3 14 0 #24324A66" />
+  </Style>
+
+  <Style Selector="Border.bubble">
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="Padding" Value="18,6" />
+    <Setter Property="Background" Value="#EAF8FD" />
+    <Setter Property="BorderBrush" Value="#8FD8F0" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+
+  <Style Selector="TextBlock.heading">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="#1183AA" />
+  </Style>
+
+  <Style Selector="TextBlock.problem">
+    <Setter Property="Foreground" Value="#C2610C" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- Pill buttons -->
+  <Style Selector="Button, ToggleButton">
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="Padding" Value="18,7" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="CheckBox /template/ Border#NormalRectangle">
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+
+  <!-- Deck tiles: their own template, so the user's colour survives hover and press. -->
+  <Style Selector="Button.tile">
+    <Setter Property="Padding" Value="8" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="ring" CornerRadius="22" BorderThickness="4" BorderBrush="Transparent" Padding="2" Background="Transparent">
+          <Panel>
+            <Border CornerRadius="16" Background="{TemplateBinding Background}" BoxShadow="0 4 7 0 #40324A66" />
+            <Border CornerRadius="16" BorderThickness="1" BorderBrush="#22000000">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                  <GradientStop Offset="0" Color="#66FFFFFF" />
+                  <GradientStop Offset="0.48" Color="#22FFFFFF" />
+                  <GradientStop Offset="0.52" Color="#00FFFFFF" />
+                  <GradientStop Offset="1" Color="#0C000000" />
+                </LinearGradientBrush>
+              </Border.Background>
+            </Border>
+            <ContentPresenter Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.tile:pointerover /template/ Border#ring">
+    <Setter Property="BorderBrush" Value="#A8E2F5" />
+  </Style>
+  <Style Selector="Button.tile.selected /template/ Border#ring">
+    <Setter Property="BorderBrush" Value="#1AAFE0" />
+  </Style>
+
+  <Style Selector="Button.swatch">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border CornerRadius="16" Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="#CDD5DF"
+                BoxShadow="0 2 3 0 #30324A66" />
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Segmented pill tabs -->
+  <Style Selector="TabItem">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="18,6" />
+    <Setter Property="Margin" Value="4,2" />
+    <Setter Property="CornerRadius" Value="18" />
+  </Style>
+  <Style Selector="TabItem /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="BoxShadow" Value="0 2 4 0 #26324A66" />
+  </Style>
+  <Style Selector="TabItem:pointerover /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="#E4F6FD" />
+  </Style>
+  <Style Selector="TabItem:selected /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="#1AAFE0" />
+  </Style>
+  <Style Selector="TabItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="TabItem /template/ Border#PART_SelectedPipe">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
+  <Style Selector="ListBox">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBoxItem">
+    <Setter Property="CornerRadius" Value="14" />
+    <Setter Property="Margin" Value="2,1" />
+    <Setter Property="Padding" Value="14,6" />
+  </Style>
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#1AAFE0" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+</Styles>

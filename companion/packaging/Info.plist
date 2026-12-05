@@ -6,6 +6,7 @@
   <key>CFBundleDisplayName</key><string>3DS TouchCentre</string>
   <key>CFBundleIdentifier</key><string>io.github.aniwyhy.touchcentre</string>
   <key>CFBundleExecutable</key><string>TouchCentre</string>
+  <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>

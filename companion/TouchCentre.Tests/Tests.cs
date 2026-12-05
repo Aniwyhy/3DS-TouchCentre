@@ -92,7 +92,7 @@ public class ParsingTests
         config.Deck[0].Label = "a\nDENY x";
         config.Deck[0].Color = "red";
         var layout = TouchServer.BuildLayout(config);
-        Assert.Contains("BTN 0 303846 aDENY x\n", layout);
+        Assert.Contains("BTN 0 FFFFFF aDENY x\n", layout);
         Assert.Equal(AppConfig.DeckSize + 2, layout.Count(c => c == '\n'));
     }
 
@@ -296,7 +296,7 @@ public class ServerTests
             token = reply![6..];
             Assert.StartsWith("OK ", await console.Read());
             Assert.Equal("CFG", await console.Read());
-            Assert.Equal("BTN 0 2D5B8C Copy", await console.Read());
+            Assert.Equal("BTN 0 2FA8E0 Copy", await console.Read());
             while (await console.Read() != "END") { }
 
             await console.Send("garbage");
@@ -306,7 +306,7 @@ public class ServerTests
             config.Deck[0].Label = "Renamed";
             server.UpdateConfig(config);
             Assert.Equal("CFG", await console.Read());
-            Assert.Equal("BTN 0 2D5B8C Renamed", await console.Read());
+            Assert.Equal("BTN 0 2FA8E0 Renamed", await console.Read());
         }
 
         // The console vanished while holding the button.
