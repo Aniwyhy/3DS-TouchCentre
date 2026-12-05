@@ -33,6 +33,9 @@ public sealed class TouchServer : IAsyncDisposable
 
     public event Action<string>? Error;
 
+    /// <summary>Connection diagnostics. Never contains tokens, PINs or input.</summary>
+    public event Action<string>? Log;
+
     public int Port { get; private set; }
 
     public TouchServer(InputController controller, PairingManager pairing, AppConfig config)
@@ -115,6 +118,7 @@ public sealed class TouchServer : IAsyncDisposable
             try
             {
                 var request = await udp.ReceiveAsync(_stop.Token);
+                Log?.Invoke($"discovery packet from {request.RemoteEndPoint}, {request.Buffer.Length} bytes");
                 if (!IsLocal(request.RemoteEndPoint.Address) || Encoding.ASCII.GetString(request.Buffer) != "3DSTC?1") continue;
                 var reply = Encoding.UTF8.GetBytes($"3DSTC!1 {Port} {Environment.MachineName}");
                 await udp.SendAsync(reply, request.RemoteEndPoint, _stop.Token);
@@ -136,6 +140,7 @@ public sealed class TouchServer : IAsyncDisposable
             {
                 var client = await listener.AcceptTcpClientAsync(_stop.Token);
                 var remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
+                Log?.Invoke($"TCP connection from {remote}");
                 if (remote is null || !IsLocal(remote) || Interlocked.Increment(ref _connections) > MaxConnections)
                 {
                     if (remote is not null && IsLocal(remote)) Interlocked.Decrement(ref _connections);
@@ -183,6 +188,7 @@ public sealed class TouchServer : IAsyncDisposable
         {
             client.NoDelay = true;
             var name = await HandshakeAsync(session);
+            Log?.Invoke(name is null ? "handshake did not complete" : $"authenticated: {name}");
             if (name is null) return;
 
             lock (_gate)
@@ -221,6 +227,7 @@ public sealed class TouchServer : IAsyncDisposable
         catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException or InvalidDataException)
         {
             // A console that sleeps or leaves Wi-Fi range ends up here; that is normal.
+            Log?.Invoke($"connection ended: {e.GetType().Name}: {e.Message}");
         }
         finally
         {
@@ -236,6 +243,7 @@ public sealed class TouchServer : IAsyncDisposable
             }
 
             if (wasActive) ClientChanged?.Invoke(null);
+            Log?.Invoke("connection closed");
             session.Dispose();
             Interlocked.Decrement(ref _connections);
         }
@@ -245,6 +253,7 @@ public sealed class TouchServer : IAsyncDisposable
     private async Task<string?> HandshakeAsync(Session session)
     {
         var hello = (await session.ReadLineAsync(IdleTimeout))?.Split(' ', 4);
+        Log?.Invoke(hello is null ? "closed before HELLO" : $"first message: {hello[0]}, {hello.Length} fields");
         if (hello is not ["HELLO", "1", var token, var name])
         {
             await session.SendAsync("DENY unsupported version\n", WriteTimeout);
@@ -258,6 +267,7 @@ public sealed class TouchServer : IAsyncDisposable
         {
             if (_pairing.IsLockedOut) break;
             await session.SendAsync("NEEDPIN\n", WriteTimeout);
+            Log?.Invoke("asked for the PIN");
             var answer = await session.ReadLineAsync(HandshakeTimeout);
             if (answer is null || !answer.StartsWith("PIN ", StringComparison.Ordinal)) return null;
             if (_pairing.TryPair(answer[4..].Trim()) is { } issued)

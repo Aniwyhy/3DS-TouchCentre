@@ -6,7 +6,6 @@
 #include <malloc.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
-#include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -109,42 +108,37 @@ void connReset(Connection *c)
 bool connOpen(Connection *c, const char *host, int port)
 {
     connReset(c);
-    struct sockaddr_in addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(port);
-    if (!inet_aton(host, &addr.sin_addr)) return false;
+    struct in_addr parsed;
+    if (!inet_aton(host, &parsed)) return false;
 
     c->fd = socket(AF_INET, SOCK_STREAM, 0);
     if (c->fd < 0) return false;
-    int yes = 1;
-    setsockopt(c->fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
-    if (!setNonBlocking(c->fd)) {
-        connClose(c);
-        return false;
-    }
-    if (connect(c->fd, (struct sockaddr *)&addr, sizeof(addr)) < 0 && errno != EINPROGRESS) {
-        connClose(c);
-        return false;
-    }
+    c->address = parsed.s_addr;
+    c->port = htons(port);
     c->connecting = true;
     return true;
 }
 
+/*
+ * Connects in blocking mode and only then switches to non-blocking. Asking a
+ * non-blocking socket whether it has connected (poll and SO_ERROR) reported
+ * failure on real hardware even though the computer had accepted.
+ */
 int connPoll(Connection *c)
 {
     if (c->fd < 0) return -1;
     if (!c->connecting) return 1;
 
-    struct pollfd p = { .fd = c->fd, .events = POLLOUT, .revents = 0 };
-    int r = poll(&p, 1, 0);
-    if (r < 0) return -1;
-    if (r == 0) return 0;
-    if (p.revents & (POLLERR | POLLHUP)) return -1;
+    struct sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = c->port;
+    addr.sin_addr.s_addr = c->address;
+    if (connect(c->fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) return -1;
 
-    int error = 0;
-    socklen_t len = sizeof(error);
-    if (getsockopt(c->fd, SOL_SOCKET, SO_ERROR, &error, &len) == 0 && error != 0) return -1;
+    int yes = 1;
+    setsockopt(c->fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
+    if (!setNonBlocking(c->fd)) return -1;
     c->connecting = false;
     return 1;
 }

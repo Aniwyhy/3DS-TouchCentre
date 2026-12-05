@@ -16,7 +16,6 @@
 
 #define DISCOVERY_INTERVAL_MS 1000
 #define SAVED_HOST_AFTER_MS 2500
-#define CONNECT_TIMEOUT_MS 5000
 #define LINK_TIMEOUT_MS 5000
 #define PING_INTERVAL_MS 1000
 #define STICK_DEADZONE 12
@@ -298,7 +297,7 @@ static void update(u32 down, u32 held)
                      haveModel && model < 6 ? names[model] : "Nintendo 3DS");
             lastReceived = now;
             enterState(STATE_HANDSHAKE);
-        } else if (result < 0 || now - stateSince > CONNECT_TIMEOUT_MS) {
+        } else if (result < 0) {
             fail("No answer from the computer");
         }
         break;

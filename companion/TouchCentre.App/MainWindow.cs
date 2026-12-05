@@ -52,6 +52,7 @@ internal sealed class MainWindow : Window
             _server = new TouchServer(_controller, _pairing, _config);
             _server.ClientChanged += name => Dispatcher.UIThread.Post(() => ShowClient(name));
             _server.Error += message => Dispatcher.UIThread.Post(() => ShowProblem(message));
+            _server.Log += WriteLog;
         }
 
         _pairing.PinChanged += () => Dispatcher.UIThread.Post(() => _pin.Text = _pairing.Pin);
@@ -67,6 +68,24 @@ internal sealed class MainWindow : Window
             // Release held keys before the process goes away.
             _controller?.ReleaseAll();
         };
+    }
+
+    private readonly object _logGate = new();
+
+    private void WriteLog(string message)
+    {
+        var path = Path.Combine(JsonFile.DefaultDirectory, "connection.log");
+        try
+        {
+            lock (_logGate)
+            {
+                Directory.CreateDirectory(JsonFile.DefaultDirectory);
+                // Start again rather than growing without limit.
+                if (new FileInfo(path) is { Exists: true, Length: > 500_000 }) File.Delete(path);
+                File.AppendAllText(path, $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}");
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     private static IInputInjector? CreateInjector()
