@@ -8,6 +8,7 @@ app="dist/$rid/TouchCentre.app"
 rm -rf "dist/$rid"
 mkdir -p "$app/Contents/MacOS"
 dotnet publish TouchCentre.App -c Release -r "$rid" --self-contained -o "$app/Contents/MacOS"
+rm -f "$app/Contents/MacOS/"*.pdb
 cp packaging/Info.plist "$app/Contents/Info.plist"
 
 # macOS wants its icon as an .icns holding several sizes.

@@ -1,6 +1,15 @@
 # 3DS TouchCentre
 
-Use a Nintendo 3DS or 2DS as a Wi-Fi trackpad and macro deck for a Windows PC or Mac.
+Use a Nintendo 3DS or 2DS as a Wi-Fi trackpad, macro deck and game controller for a Windows PC or Mac.
+(Controller mode is Windows only.)
+
+![The companion app](docs/screenshot-pc.png)
+
+<details><summary>The console screens (rendered preview)</summary>
+
+![Console screens](docs/screens-2ds.png)
+
+</details>
 
 - `3ds/`: the homebrew app (C, libctru, citro2d)
 - `companion/`: the desktop app (.NET 10, Avalonia)
@@ -14,13 +23,13 @@ Use a Nintendo 3DS or 2DS as a Wi-Fi trackpad and macro deck for a Windows PC or
 
 ## Install
 
-Prebuilt files are attached to each run of the **Build** workflow on the repository's
-Actions tab (open a successful run and scroll to *Artifacts*).
+Download the files from the [latest release](https://github.com/Aniwyhy/3DS-TouchCentre/releases/latest).
 
 **3DS:** copy `3ds-touchcentre.3dsx` to the `/3ds/` folder of the SD card, then start it
 from the Homebrew Launcher.
 
-**Windows:** run `TouchCentre.exe`. When Windows Firewall asks, allow it on private networks.
+**Windows:** unzip `TouchCentre-windows-x64.zip` and run `TouchCentre.exe`. It is not signed, so if
+SmartScreen appears choose *More info*, then *Run anyway*. When Windows Firewall asks, allow it on private networks.
 
 **macOS:** unzip `TouchCentre-osx-arm64.zip` (Apple silicon) or `-osx-x64.zip` (Intel) and move
 the app to Applications. It is not notarised, so the first launch is blocked: allow it under
