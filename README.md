@@ -150,3 +150,13 @@ dotnet run --project companion/TouchCentre.App
 ```
 
 Mac app bundle (on a Mac): `bash companion/packaging/build-mac.sh osx-arm64`
+
+## AI assistance
+
+This project was built with substantial AI assistance: the code, icons and documentation were
+written by Claude (Anthropic) at the author's direction. The author has tried it on a 2DS with
+Windows. The macOS app has not been tried on a real Mac.
+
+## Licence
+
+[MIT](LICENSE). Not affiliated with or endorsed by Nintendo, Valve or Microsoft.
